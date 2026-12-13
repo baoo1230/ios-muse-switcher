@@ -1,11 +1,10 @@
 name: Build unsigned IPA
 
-# Builds on a GitHub-hosted Mac because iOS apps can only be compiled
-# with Xcode on macOS. The IPA is unsigned on purpose: it still has to be
-# signed with the installer's own Apple Account (AltStore / SideStore /
-# Xcode) before an iPhone will run it.
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -34,3 +33,12 @@ jobs:
         with:
           name: MuseSwitcher-unsigned-ipa
           path: MuseSwitcher-unsigned.ipa
+      - name: Publish IPA as pre-release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v0.1.${{ github.run_number }}" \
+            MuseSwitcher-unsigned.ipa \
+            --title "v0.1.${{ github.run_number }} 未簽名 IPA（私人測試）" \
+            --notes "未簽名 IPA，需用自己的免費 Apple 帳號以 AltStore/SideStore 簽名安裝，免費簽名 7 天到期。安裝說明見 repo 的 INSTALL-no-mac.md。" \
+            --prerelease
