@@ -1,26 +1,55 @@
 import SwiftUI
 
+// 介面配色與 Android v1.1.0 一致：暖炭黑底 + 米白 + 陶土橘，
+// 帳號頭像各有代表色。
+private extension Color {
+    static let ink = Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255)
+    static let cream = Color(red: 0xF7 / 255, green: 0xF1 / 255, blue: 0xE8 / 255)
+    static let muted = Color(red: 0xA8 / 255, green: 0x9F / 255, blue: 0x93 / 255)
+    static let accentOrange = Color(red: 0xE0 / 255, green: 0x7A / 255, blue: 0x4E / 255)
+    static let avatarColors: [Color] = [
+        Color(red: 0xC9 / 255, green: 0x6F / 255, blue: 0x4A / 255),
+        Color(red: 0x2A / 255, green: 0x9D / 255, blue: 0x8F / 255),
+        Color(red: 0x5B / 255, green: 0x6A / 255, blue: 0xBF / 255),
+        Color(red: 0x9B / 255, green: 0x5D / 255, blue: 0xE5 / 255),
+        Color(red: 0xD9 / 255, green: 0xA4 / 255, blue: 0x41 / 255),
+        Color(red: 0xC7 / 255, green: 0x51 / 255, blue: 0x7A / 255),
+    ]
+}
+
 struct ContentView: View {
     @EnvironmentObject private var store: AccountStore
     @State private var editingAccount: MuseAccount?
     @State private var draftName = ""
     @State private var clearingAccount: MuseAccount?
     @State private var deletingAccount: MuseAccount?
+    @State private var progress: Double = 1
 
     var body: some View {
         VStack(spacing: 0) {
-            tabBar
-            Divider()
+            header
+            if progress < 1 {
+                ProgressView(value: progress)
+                    .progressViewStyle(.linear)
+                    .tint(.accentOrange)
+                    .frame(height: 3)
+            }
             if let account = store.selectedAccount {
                 // Keying by account id swaps in that account's own web view
                 // (and its isolated login) when the tab changes.
                 WebViewContainer(webView: store.webView(for: account))
                     .id(account.id)
-                    .ignoresSafeArea(edges: .bottom)
+                    .background(Color.white)
+                    .onReceive(
+                        store.webView(for: account)
+                            .publisher(for: \.estimatedProgress)
+                    ) { value in
+                        progress = value
+                    }
             }
-            Divider()
             bottomBar
         }
+        .background(Color.ink.ignoresSafeArea())
         .alert("改名", isPresented: Binding(
             get: { editingAccount != nil },
             set: { if !$0 { editingAccount = nil } }
@@ -72,25 +101,107 @@ struct ContentView: View {
         }
     }
 
+    private var header: some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Muse 帳號切換")
+                        .font(.title3.weight(.bold))
+                        .foregroundColor(.cream)
+                    Text("v1.1.0 · \(store.accounts.count) 個帳號 · 長按分頁管理")
+                        .font(.caption)
+                        .foregroundColor(.muted)
+                }
+                Spacer()
+                if let account = store.selectedAccount {
+                    iconButton("arrow.clockwise", label: "重新整理") {
+                        store.webView(for: account).reload()
+                    }
+                }
+                iconButton("plus", label: "新增帳號") {
+                    store.addAccount()
+                }
+            }
+            tabBar
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 14)
+        .background(
+            LinearGradient(
+                colors: [
+                    Color(red: 0x2A / 255, green: 0x24 / 255, blue: 0x20 / 255),
+                    Color(red: 0x16 / 255, green: 0x13 / 255, blue: 0x11 / 255),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea(edges: .top)
+        )
+    }
+
+    private func iconButton(
+        _ systemName: String, label: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.body.weight(.medium))
+                .foregroundColor(.cream)
+                .frame(width: 40, height: 40)
+                .background(Color.white.opacity(0.15), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
     private var tabBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(store.accounts) { account in
+                ForEach(Array(store.accounts.enumerated()), id: \.element.id) { index, account in
+                    let active = account.id == store.selectedID
                     Button {
                         store.selectedID = account.id
                     } label: {
-                        Text(account.name)
-                            .font(.subheadline.weight(
-                                account.id == store.selectedID ? .bold : .regular))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(
-                                account.id == store.selectedID
-                                    ? Color.accentColor.opacity(0.18)
-                                    : Color.secondary.opacity(0.10),
-                                in: Capsule())
+                        HStack(spacing: 8) {
+                            Text(String(account.name.prefix(1)))
+                                .font(.footnote.weight(.bold))
+                                .foregroundColor(.white)
+                                .frame(width: 28, height: 28)
+                                .background(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.avatarColors[index % Color.avatarColors.count],
+                                            Color.avatarColors[index % Color.avatarColors.count]
+                                                .opacity(0.72),
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: Circle()
+                                )
+                            Text(account.name)
+                                .font(.subheadline.weight(active ? .bold : .regular))
+                                .foregroundColor(
+                                    active
+                                        ? .ink
+                                        : Color(red: 0xE7 / 255, green: 0xE0 / 255, blue: 0xD4 / 255))
+                        }
+                        .padding(.leading, 6)
+                        .padding(.trailing, 16)
+                        .padding(.vertical, 6)
+                        .background(
+                            active ? Color.cream : Color.white.opacity(0.12),
+                            in: Capsule()
+                        )
+                        .overlay(
+                            Capsule().stroke(
+                                active ? Color.clear : Color.white.opacity(0.25),
+                                lineWidth: 1
+                            )
+                        )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("切換到\(account.name)")
                     .contextMenu {
                         Button("改名") {
                             draftName = account.name
@@ -106,19 +217,7 @@ struct ContentView: View {
                         }
                     }
                 }
-                Button {
-                    store.addAccount()
-                } label: {
-                    Image(systemName: "plus")
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color.secondary.opacity(0.10), in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("新增帳號")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
         }
     }
 
@@ -148,7 +247,10 @@ struct ContentView: View {
             }
         }
         .font(.body)
+        .foregroundColor(.cream)
+        .tint(.cream)
         .padding(.horizontal, 28)
         .padding(.vertical, 10)
+        .background(Color.ink)
     }
 }
