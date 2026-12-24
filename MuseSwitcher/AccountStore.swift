@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import WebKit
 
 struct MuseAccount: Identifiable, Codable, Equatable {
@@ -94,8 +95,18 @@ final class AccountStore: ObservableObject {
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: account.storeID)
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
+        // Allow JS window.open() so features like Spaces open reliably in the same tab.
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = true
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
+        let osVersion = UIDevice.current.systemVersion.replacingOccurrences(of: ".", with: "_")
+        let shortVersion = UIDevice.current.systemVersion
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            webView.customUserAgent = "Mozilla/5.0 (iPad; CPU OS \(osVersion) like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/\(shortVersion) Mobile/15E148 Safari/604.1"
+        } else {
+            webView.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS \(osVersion) like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/\(shortVersion) Mobile/15E148 Safari/604.1"
+        }
         webView.allowsBackForwardNavigationGestures = true
         webView.scrollView.keyboardDismissMode = .interactive
         webViews[account.id] = webView

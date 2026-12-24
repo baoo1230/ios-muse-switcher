@@ -24,27 +24,44 @@ struct ContentView: View {
     @State private var clearingAccount: MuseAccount?
     @State private var deletingAccount: MuseAccount?
     @State private var progress: Double = 1
+    @State private var canGoBack = false
+    @State private var canGoForward = false
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.0"
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            if progress < 1 {
-                ProgressView(value: progress)
-                    .progressViewStyle(.linear)
-                    .tint(.accentOrange)
-                    .frame(height: 3)
-            }
             if let account = store.selectedAccount {
+                let webView = store.webView(for: account)
                 // Keying by account id swaps in that account's own web view
                 // (and its isolated login) when the tab changes.
-                WebViewContainer(webView: store.webView(for: account))
+                WebViewContainer(webView: webView)
                     .id(account.id)
                     .background(Color.white)
-                    .onReceive(
-                        store.webView(for: account)
-                            .publisher(for: \.estimatedProgress)
-                    ) { value in
+                    .overlay(alignment: .top) {
+                        if progress < 1 {
+                            ProgressView(value: progress)
+                                .progressViewStyle(.linear)
+                                .tint(.accentOrange)
+                                .frame(height: 3)
+                        }
+                    }
+                    .onAppear {
+                        progress = webView.estimatedProgress
+                        canGoBack = webView.canGoBack
+                        canGoForward = webView.canGoForward
+                    }
+                    .onReceive(webView.publisher(for: \.estimatedProgress)) { value in
                         progress = value
+                    }
+                    .onReceive(webView.publisher(for: \.canGoBack)) { value in
+                        canGoBack = value
+                    }
+                    .onReceive(webView.publisher(for: \.canGoForward)) { value in
+                        canGoForward = value
                     }
             }
             bottomBar
@@ -74,6 +91,9 @@ struct ContentView: View {
             Button("清除登入", role: .destructive) {
                 if let account = clearingAccount {
                     store.clearLogin(account)
+                    canGoBack = false
+                    canGoForward = false
+                    progress = 1
                     // Force the tab to rebuild with a fresh web view.
                     let id = account.id
                     store.selectedID = nil
@@ -108,7 +128,7 @@ struct ContentView: View {
                     Text("Muse 帳號切換")
                         .font(.title3.weight(.bold))
                         .foregroundColor(.cream)
-                    Text("v1.1.0 · \(store.accounts.count) 個帳號 · 長按分頁管理")
+                    Text("v\(appVersion) · \(store.accounts.count) 個帳號 · 長按分頁管理")
                         .font(.caption)
                         .foregroundColor(.muted)
                 }
@@ -228,12 +248,12 @@ struct ContentView: View {
                 Button { webView.goBack() } label: {
                     Image(systemName: "chevron.left")
                 }
-                .disabled(!webView.canGoBack)
+                .disabled(!canGoBack)
                 Spacer()
                 Button { webView.goForward() } label: {
                     Image(systemName: "chevron.right")
                 }
-                .disabled(!webView.canGoForward)
+                .disabled(!canGoForward)
                 Spacer()
                 Button { webView.reload() } label: {
                     Image(systemName: "arrow.clockwise")
