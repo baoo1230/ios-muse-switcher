@@ -259,6 +259,50 @@ struct ContentView: View {
                     Image(systemName: "arrow.clockwise")
                 }
                 Spacer()
+                Menu {
+                    Section("網頁縮放（\(Int((store.pageZoom * 100).rounded()))%）") {
+                        Button {
+                            store.pageZoom += 0.1
+                        } label: {
+                            Label("放大（+10%）", systemImage: "plus.magnifyingglass")
+                        }
+                        .disabled(store.pageZoom >= 2.0)
+
+                        Button {
+                            store.pageZoom -= 0.1
+                        } label: {
+                            Label("縮小（-10%）", systemImage: "minus.magnifyingglass")
+                        }
+                        .disabled(store.pageZoom <= 0.8)
+
+                        Button {
+                            store.resetPageZoom()
+                        } label: {
+                            Label(
+                                "重設（\(Int((AccountStore.defaultPageZoom * 100).rounded()))%）",
+                                systemImage: "arrow.counterclockwise"
+                            )
+                        }
+                    }
+                    Section("版面模式") {
+                        Button {
+                            store.useMobileLayout.toggle()
+                        } label: {
+                            Label(
+                                store.useMobileLayout ? "切回預設版面" : "切換手機排版",
+                                systemImage: store.useMobileLayout ? "ipad" : "iphone"
+                            )
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "textformat.size")
+                        Text("\(Int((store.pageZoom * 100).rounded()))%")
+                            .font(.caption.monospacedDigit())
+                    }
+                }
+                .accessibilityLabel("網頁縮放與版面")
+                Spacer()
                 Button {
                     webView.load(URLRequest(url: AccountStore.homeURL))
                 } label: {
