@@ -61,6 +61,16 @@ final class AccountStore: ObservableObject {
     }
 
     init() {
+        if let savedZoom = UserDefaults.standard.object(forKey: Self.pageZoomKey) as? Double {
+            pageZoom = min(max((savedZoom * 10).rounded() / 10, 0.8), 2.0)
+        } else {
+            pageZoom = Self.defaultPageZoom
+        }
+        if let savedMobile = UserDefaults.standard.object(forKey: Self.mobileLayoutKey) as? Bool {
+            useMobileLayout = savedMobile
+        } else {
+            useMobileLayout = false
+        }
         if let data = UserDefaults.standard.data(forKey: Self.accountsKey),
            let decoded = try? JSONDecoder().decode([MuseAccount].self, from: data),
            !decoded.isEmpty {
@@ -74,16 +84,6 @@ final class AccountStore: ObservableObject {
             selectedID = id
         } else {
             selectedID = accounts.first?.id
-        }
-        if let savedZoom = UserDefaults.standard.object(forKey: Self.pageZoomKey) as? Double {
-            pageZoom = min(max((savedZoom * 10).rounded() / 10, 0.8), 2.0)
-        } else {
-            pageZoom = Self.defaultPageZoom
-        }
-        if let savedMobile = UserDefaults.standard.object(forKey: Self.mobileLayoutKey) as? Bool {
-            useMobileLayout = savedMobile
-        } else {
-            useMobileLayout = false
         }
     }
 
